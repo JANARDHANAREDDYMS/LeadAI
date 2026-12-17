@@ -1,83 +1,56 @@
-# LeadAI
+# LeadAI — Agentic GTM Intelligence Platform
 
-LeadAI is an AI-powered lead research and sales intelligence tool built to help SDRs research prospects more efficiently. It takes basic lead inputs, enriches them with public data and research, scores each lead, explains the score, generates sales insights, and drafts personalized outreach.
+LeadAI automates SDR sales research using a seven-agent LangGraph pipeline, dynamic research tools, and a live pipeline interface.
 
-## What It Does
+## Core capabilities
 
-- Accepts lead inputs: name, email, company, property address, city, state, and country.
-- Enriches leads with public and web data sources.
-- Runs a multi-agent research pipeline for identity, company, market, property, values, scoring, and outreach.
-- Scores each lead and assigns a tier.
-- Explains the reasoning behind qualification and prioritization.
-- Generates sales insights, recommended next action, talking points, and draft outreach email.
-- Streams live pipeline events to the frontend using Server-Sent Events.
-- Supports single lead submission, batch CSV upload, queued processing, and scheduler controls.
+- Five parallel enrichment agents within a seven-agent pipeline research identity, financials, market conditions, and company values through external APIs.
+- A ReAct-based agent loop selects tools dynamically and routes API requests according to company context.
+- Non-qualifying leads are disqualified early to avoid unnecessary downstream processing.
+- A React and TypeScript frontend streams a live agent pipeline graph through Server-Sent Events.
+- FastAPI coordinates the backend, APScheduler supports daily automation, and PostgreSQL persists the queue.
 
-## Tech Stack
+## Architecture
 
-| Layer | Choice |
-| --- | --- |
-| Frontend | React, Vite |
-| Styling | Tailwind CSS |
-| Frontend data | React Query |
-| Backend | FastAPI |
-| Database | PostgreSQL via SQLAlchemy async |
-| Task flow | Background worker queue, scheduler hooks |
-| Streaming | Server-Sent Events |
-| AI | Claude Sonnet |
-| HTTP client | httpx |
-| Public APIs | Census, FRED, HUD, News, SEC EDGAR, job/news/web research tools |
-
-## Project Structure
-
-```text
-.
-├── backend/
-│   ├── agents/          # Agentic pipeline nodes
-│   ├── api/             # FastAPI routes and API errors
-│   ├── db/              # SQLAlchemy models and database setup
-│   ├── scheduler/       # Scheduler controls
-│   ├── services/        # External API and pipeline services
-│   ├── tests/           # API contract tests
-│   └── main.py          # FastAPI app entrypoint
-├── frontend/
-│   ├── src/
-│   │   ├── components/  # Dashboard and pipeline UI components
-│   │   ├── lib/         # API client and helpers
-│   │   └── pages/       # App pages
-│   └── package.json
-├── data/                # Sample lead input data
-├── docker/              # Docker compose and backend Dockerfile
-└── docs/                # Supporting project plan material
+```mermaid
+flowchart TB
+    ui[React + TypeScript<br/>Live pipeline graph] --> api[FastAPI]
+    api --> graph[LangGraph: 7-agent pipeline]
+    graph --> enrich[5 parallel enrichment agents]
+    enrich --> research[Identity / financials / markets / company values]
+    graph --> react[ReAct research loop]
+    react <-->|Dynamic tool selection and company-aware routing| external[External APIs]
+    research --> external
+    api -->|SSE progress| ui
+    scheduler[APScheduler: daily automation] --> api
+    api <--> queue[(PostgreSQL queue)]
 ```
 
-## Core Workflow
+Arrows show logical responsibilities rather than prescribing an undocumented qualification or per-agent execution order.
 
-1. An SDR submits a lead or uploads a CSV.
-2. The backend creates lead records immediately.
-3. A background worker runs the lead through the pipeline.
-4. Agents emit live reasoning and status events over SSE.
-5. Agent outputs are saved to the database.
-6. The dashboard updates with score, tier, insights, email draft, and recommended action.
+## Reported performance
 
-## Sample Outputs
+| Workflow | Reported timing |
+| --- | --- |
+| Manual SDR research baseline | Approximately 45 minutes per lead |
+| Automated research | Under 90 seconds |
+| Non-qualifying lead disqualification | Under 15 seconds |
 
-- [First batch enriched lead outputs](docs/first_batch_outputs.csv) - CSV export from a 16-lead batch run, including lead status, score, tier, recommended action, email draft, and serialized agent outputs.
+These are reported project results, not guaranteed runtimes or a reproduced controlled benchmark. External API latency, available evidence, and model responses affect individual runs. The project does not establish commercial adoption, an employer relationship with EliseAI, or improved sales conversion.
 
-## API Overview
+## Technology stack
 
-Key backend routes:
+LangGraph, FastAPI, Python, PostgreSQL, React, TypeScript, Server-Sent Events, APScheduler, and the Anthropic API. Research behavior is described independently of a particular model version.
 
-- `POST /api/leads` - create a lead and enqueue pipeline work.
-- `GET /api/leads` - list recent leads with status and enrichment summary.
-- `GET /api/leads/{id}` - fetch full lead and all enrichment outputs.
-- `GET /api/leads/{id}/stream` - stream live pipeline events.
-- `POST /api/leads/batch` - upload a CSV batch.
-- `POST /api/leads/{id}/regenerate-email` - regenerate outreach from saved enrichment.
-- `GET /api/scheduler` - read scheduler status.
-- `POST /api/scheduler/toggle` - enable or disable scheduler behavior.
-- `POST /api/scheduler/run-now` - process queued leads.
-- `POST /api/scheduler/schedule` - update scheduler timing.
+## Repository layout
+
+- `backend/agents/`: research workflow components.
+- `backend/api/`: FastAPI routes.
+- `backend/db/`: persistence.
+- `backend/scheduler/`: scheduling.
+- `backend/services/`: external API and workflow services.
+- `frontend/`: application interface.
+- `docker/`: local container configuration.
 
 ## Local Setup
 
@@ -124,6 +97,6 @@ Frontend build:
 npm --prefix frontend run build
 ```
 
-## Notes
+## Scope
 
-This is a production-minded MVP. It includes a DB-backed queue, live SSE pipeline updates, scheduler controls, and persisted enrichment outputs. For a production deployment, the next hardening steps would be formal Alembic migrations, auth, distributed queue workers, richer observability, and stricter retry/cancellation behavior.
+This README describes the current project summary. It does not claim a particular API count, fixed scoring formula, free-tier operating cost, production scale, or automatically delivered outreach. Local setup and verification commands are provided for development; no live API calls or performance tests were run as part of this documentation update.
